@@ -14,6 +14,13 @@ Schema change (needs a migration in your app):
     dotnet ef database update
   The migration fails if duplicates remain.
 
+Behaviour changes:
+
+- GetDashboard / GetDashboardAsync now serve only the anonymous dashboard (UserId is null). They
+  previously returned the first dashboard in the table, which could be a user's personal dashboard.
+  GetDashboard returns null when there is no anonymous dashboard; GetDashboardAsync creates one, even
+  when user dashboards exist. Use GetDashboardFor / GetDashboardForAsync for signed-in users.
+
 v.10.0.14.1
 ============
 

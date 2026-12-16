@@ -68,23 +68,23 @@ public interface IDashboardService<TUserId> where TUserId: struct
         CancellationToken token = default);
 
     /// <summary>
-    /// Retrieve a static <see cref="Dashboard{T}"/> synchronously
-    /// If a dashboard doesn't exist, it'll create one based on an existing default dashboard.
+    /// Retrieve the anonymous <see cref="Dashboard{T}"/> (one with no user ID) synchronously.
     /// </summary>
     /// <remarks>
-    /// Returns the first dashboard in the data store regardless of user. Intended for
-    /// single-dashboard or anonymous scenarios only; in multi-user apps use the overload that takes a user ID.
+    /// Only a dashboard whose UserId is null is returned; a user's dashboard never is. Returns null when
+    /// there is no anonymous dashboard (this overload does not create one; <see cref="GetDashboardAsync"/> does).
+    /// For a signed-in user, use <see cref="GetDashboardFor"/>.
     /// </remarks>
     /// <param name="config"><see cref="ITuxboardConfig"/></param>
-    /// <returns><see cref="Dashboard{T}"/></returns>
+    /// <returns><see cref="Dashboard{T}"/>, or null if no anonymous dashboard exists</returns>
     Dashboard<TUserId>? GetDashboard(ITuxboardConfig config);
     /// <summary>
-    /// Retrieve a static <see cref="Dashboard{T}"/> asynchronously
-    /// If a dashboard doesn't exist, it'll create one based on an existing default dashboard.
+    /// Retrieve the anonymous <see cref="Dashboard{T}"/> (one with no user ID) asynchronously.
+    /// If no anonymous dashboard exists, one is created from the default dashboard template.
     /// </summary>
     /// <remarks>
-    /// Returns the first dashboard in the data store regardless of user. Intended for
-    /// single-dashboard or anonymous scenarios only; in multi-user apps use the overload that takes a user ID.
+    /// Only a dashboard whose UserId is null is returned or created; a user's dashboard never is, even
+    /// when it is the only dashboard in the data store. For a signed-in user, use <see cref="GetDashboardForAsync"/>.
     /// </remarks>
     /// <param name="config"><see cref="ITuxboardConfig"/></param>
     /// <param name="token"><see cref="CancellationToken"/> (optional)</param>

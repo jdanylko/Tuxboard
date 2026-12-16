@@ -80,6 +80,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
                 .ThenInclude(tab => tab.Layouts)
                     .ThenInclude(layout => layout.LayoutRows)
             .AsNoTracking()
+            .Where(db => !db.UserId.HasValue) // the anonymous dashboard only, never a user's (ACC-003)
             .FirstOrDefault();
 
         if (dashboard is null)
@@ -464,7 +465,8 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     public async Task<Dashboard<T>?> GetDashboardAsync(ITuxboardConfig config, 
         CancellationToken token = default)
     {
-        if (!await DashboardExistsAsync(token))
+        // Create the anonymous dashboard if there is none, even when user dashboards exist.
+        if (!await _context.Dashboards.AnyAsync(db => !db.UserId.HasValue, token))
         {
             // Pass in a planid (int) to pull back specific dashboards.
             // If nothing passed, it'll grab the first Dashboard Template.
@@ -482,6 +484,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
                 .ThenInclude(tab => tab.Layouts)
                     .ThenInclude(layout => layout.LayoutRows)
             .AsNoTracking()
+            .Where(db => !db.UserId.HasValue) // the anonymous dashboard only, never a user's (ACC-003)
             .FirstOrDefaultAsync(cancellationToken: token);
 
         if (dashboard is null)

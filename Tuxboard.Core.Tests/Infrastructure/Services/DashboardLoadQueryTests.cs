@@ -78,6 +78,14 @@ public class DashboardLoadQueryTests : IDisposable
         ctx.SaveChanges();
     }
 
+    /// <summary>GetDashboard serves only the anonymous dashboard, so clear the seeded dashboard's user.</summary>
+    private void MakeDashboardAnonymous()
+    {
+        using var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
+        ctx.Dashboards.Single().UserId = null;
+        ctx.SaveChanges();
+    }
+
     private (TestTuxDbContext<int> ctx, DashboardService<int> service) Arrange()
     {
         var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
@@ -134,6 +142,7 @@ public class DashboardLoadQueryTests : IDisposable
     [Fact]
     public void GetDashboard_LoadsAllRowPlacementsInOneQuery_AndSavesOnce()
     {
+        MakeDashboardAnonymous();
         var (ctx, service) = Arrange();
         using (ctx)
         {
@@ -147,6 +156,7 @@ public class DashboardLoadQueryTests : IDisposable
     [Fact]
     public async Task GetDashboardAsync_LoadsAllRowPlacementsInOneQuery_AndSavesOnce()
     {
+        MakeDashboardAnonymous();
         var (ctx, service) = Arrange();
         await using (ctx)
         {
