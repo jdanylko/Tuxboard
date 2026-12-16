@@ -1,0 +1,39 @@
+root = true
+
+# Code-style preferences only. Analyzer severities (CA rules) live in security.globalconfig and
+# performance.globalconfig; do not set dotnet_diagnostic.CA* here: an .editorconfig entry overrides
+# the globalconfig and would relax a standard (ENG-STD-SEC-001 / ENG-STD-PERF-001 section 8).
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,targets,globalconfig,json,yml,yaml,xml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+# File-scoped namespaces, as the code already uses.
+csharp_style_namespace_declarations = file_scoped:suggestion
+
+# Target-typed new() when the declaration already names the type (IDE0090).
+csharp_style_implicit_object_creation_when_type_is_apparent = true:suggestion
+dotnet_diagnostic.IDE0090.severity = suggestion
+
+# Primary constructors for new code (IDE0290).
+csharp_style_prefer_primary_constructors = true:suggestion
+
+# Pattern matching and switch expressions over if/else chains and switch statements.
+csharp_style_prefer_switch_expression = true:suggestion
+csharp_style_prefer_pattern_matching = true:suggestion
+csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
+csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
+csharp_style_prefer_not_pattern = true:suggestion
+
+# Remove unused using directives (IDE0005). A review standard, not a build gate.
+dotnet_diagnostic.IDE0005.severity = suggestion
