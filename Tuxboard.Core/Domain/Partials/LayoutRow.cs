@@ -69,7 +69,7 @@ public partial class LayoutRow
     /// Returns whether this row contains any widgets
     /// </summary>
     /// <returns>true if widgets exist on this row, false if not</returns>
-    public bool RowContainsWidgets() => WidgetPlacements.Any();
+    public bool RowContainsWidgets() => WidgetPlacements.Count > 0;
 
     /// <summary>
     /// Create a <see cref="WidgetPlacement"/> instance from a <see cref="Widget"/> (template)
@@ -84,7 +84,7 @@ public partial class LayoutRow
             LayoutRowId = LayoutRowId,
             WidgetId = widget.WidgetId,
             ColumnIndex = 0,
-            WidgetIndex = WidgetPlacements.Any()
+            WidgetIndex = WidgetPlacements.Count > 0
                 ? WidgetPlacements.Count + 1
                 : 0,
             Collapsed = false,

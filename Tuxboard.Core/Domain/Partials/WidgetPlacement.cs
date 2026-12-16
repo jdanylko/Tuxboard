@@ -90,12 +90,12 @@ public partial class WidgetPlacement
     /// <summary>
     /// Returns whether a <see cref="WidgetPlacement"/> has any settings
     /// </summary>
-    public bool HasSettings => WidgetSettings.Any();
+    public bool HasSettings => WidgetSettings.Count > 0;
 
     /// <summary>
     /// Returns whether a <see cref="Widget"/> has any default settings.
     /// </summary>
-    public bool DefaultSettingsExist => Widget.WidgetDefaults.Any();
+    public bool DefaultSettingsExist => Widget.WidgetDefaults.Count > 0;
 
     /// <summary>
     /// Identifies whether a setting is missing; Compares the <see cref="WidgetSetting"/>.Count to the <see cref="Widget"/>.<see cref="WidgetDefault"/>.Count.

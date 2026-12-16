@@ -12,6 +12,7 @@ namespace Tuxboard.Core.Data.Configuration;
 /// </summary>
 public class WidgetConfiguration : IEntityTypeConfiguration<Widget>
 {
+    private static readonly string[] PlanIdIndexColumns = { "PlanId" };
     private readonly TuxboardConfig _config;
     private readonly Action<EntityTypeBuilder<Widget>>? _seedAction;
 
@@ -72,7 +73,7 @@ public class WidgetConfiguration : IEntityTypeConfiguration<Widget>
 
                     j.ToTable("WidgetPlan");
 
-                    j.HasIndex(new[] { "PlanId" }, "IX_WidgetPlan_PlanId");
+                    j.HasIndex(PlanIdIndexColumns, "IX_WidgetPlan_PlanId");
                 });
 
         if (_seedAction != null) _seedAction(builder);

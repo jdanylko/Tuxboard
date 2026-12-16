@@ -105,7 +105,7 @@ public partial class Layout
     /// </summary>
     /// <param name="row"><see cref="LayoutRow"/></param>
     /// <returns>true if widgets are in the <see cref="LayoutRow"/>, false if empty</returns>
-    public bool RowsContainWidgets(LayoutRow row) => row.WidgetPlacements.Any();
+    public bool RowsContainWidgets(LayoutRow row) => row.WidgetPlacements.Count > 0;
 
     /// <summary>
     /// Returns whether a <see cref="LayoutRow"/> contains widgets or not by using the layout row id; Used for deleting a <see cref="LayoutRow"/>.

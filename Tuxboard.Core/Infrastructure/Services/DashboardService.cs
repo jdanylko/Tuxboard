@@ -10,7 +10,7 @@ using Tuxboard.Core.Infrastructure.Models;
 namespace Tuxboard.Core.Infrastructure.Services;
 
 /// <inheritdoc />
-public class DashboardService<T> : IDashboardService<T> where T: struct
+public partial class DashboardService<T> : IDashboardService<T> where T: struct
 {
     private readonly ITuxDbContext<T> _context;
     private readonly ILogger<DashboardService<T>> _logger;
@@ -214,7 +214,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred saving layout changes.");
+                LogSaveLayoutChangesFailed(ex);
                 success = false;
             }
         }
@@ -235,7 +235,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred saving layout changes.");
+                LogSaveLayoutChangesFailed(ex);
                 success = false;
             }
         }
@@ -254,7 +254,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "An error occurred saving layout changes.");
+                    LogSaveLayoutChangesFailed(ex);
                     success = false;
                 }
             }
@@ -265,7 +265,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
         }
         catch (DbUpdateException ex)
         {
-            _logger.LogError(ex, "An error occurred saving layout changes.");
+            LogSaveLayoutChangesFailed(ex);
             return false;
         }
 
@@ -416,7 +416,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             setting.Value = incoming.Value;
         }
 
-        if (!stored.Any()) return new List<WidgetSettingDto>();
+        if (stored.Count == 0) return new List<WidgetSettingDto>();
 
         _context.SaveChanges();
 
@@ -666,7 +666,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred saving layout changes.");
+                LogSaveLayoutChangesFailed(ex);
                 success = false;
             }
         }
@@ -687,7 +687,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred saving layout changes.");
+                LogSaveLayoutChangesFailed(ex);
                 success = false;
             }
         }
@@ -707,7 +707,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred saving layout changes.");
+                LogSaveLayoutChangesFailed(ex);
                 success = false;
             }
         }
@@ -859,7 +859,7 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
             setting.Value = incoming.Value;
         }
 
-        if (!stored.Any()) return new List<WidgetSettingDto>();
+        if (stored.Count == 0) return new List<WidgetSettingDto>();
 
         await _context.SaveChangesAsync(token);
 
@@ -907,6 +907,9 @@ public class DashboardService<T> : IDashboardService<T> where T: struct
         _context.WidgetPlacements.Add(placement);
         return await _context.SaveChangesAsync(token);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "An error occurred saving layout changes.")]
+    private partial void LogSaveLayoutChangesFailed(Exception ex);
 
     #endregion
 }
