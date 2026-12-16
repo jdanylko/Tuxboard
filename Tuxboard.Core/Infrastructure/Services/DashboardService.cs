@@ -56,7 +56,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
         if (dashboard is null)
             return null;
 
-        var layoutTypes = _context.LayoutTypes.ToDictionary(e => e.LayoutTypeId);
+        var layoutTypes = _context.LayoutTypes.AsNoTracking().ToDictionary(e => e.LayoutTypeId);
 
         // Assign the LayoutTypes to each row; load the placements for all rows in one query (DATA-003).
         var rows = GetLayoutRows(dashboard);
@@ -73,7 +73,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     /// <inheritdoc />
     public Dashboard<T>? GetDashboard(ITuxboardConfig config)
     {
-        var layoutTypes = _context.LayoutTypes.ToDictionary(e => e.LayoutTypeId);
+        var layoutTypes = _context.LayoutTypes.AsNoTracking().ToDictionary(e => e.LayoutTypeId);
 
         var dashboard = _context.Dashboards
             .Include(db => db.Tabs)
@@ -127,7 +127,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     public Layout? GetLayoutFromTab(Guid tabId) => _context.GetLayoutForTab(tabId);
 
     /// <inheritdoc />
-    public Widget? GetWidget(Guid id) => _context.Widgets.FirstOrDefault(e => e.WidgetId == id);
+    public Widget? GetWidget(Guid id) => _context.Widgets.AsNoTracking().FirstOrDefault(e => e.WidgetId == id);
 
     /// <inheritdoc />
     public WidgetPlacement? GetWidgetPlacement(Guid widgetPlacementId) => _context.GetWidgetPlacement(widgetPlacementId);
@@ -136,10 +136,10 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     public List<WidgetPlacement> GetWidgetsForTab(DashboardTab tab) => _context.GetWidgetsForTab(tab);
 
     /// <inheritdoc />
-    public List<LayoutType> GetLayoutTypes() => _context.LayoutTypes.ToList();
+    public List<LayoutType> GetLayoutTypes() => _context.LayoutTypes.AsNoTracking().ToList();
 
     /// <inheritdoc />
-    public List<Widget> GetWidgets() => _context.Widgets.ToList();
+    public List<Widget> GetWidgets() => _context.Widgets.AsNoTracking().ToList();
 
     /// <inheritdoc />
     public bool RemoveLayoutRow(LayoutRow row)
@@ -165,7 +165,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     {
         if (planId > 0)
         {
-            return _context.Widgets.Where(u => u.Plans.Any(i => i.PlanId == planId))
+            return _context.Widgets.AsNoTracking().Where(u => u.Plans.Any(i => i.PlanId == planId))
                 .ToList();
         }
         return GetWidgets();
@@ -407,7 +407,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
             await _context.SaveChangesAsync(token);
         }
 
-        var layoutTypes = await _context.LayoutTypes.ToDictionaryAsync(e => e.LayoutTypeId, cancellationToken: token);
+        var layoutTypes = await _context.LayoutTypes.AsNoTracking().ToDictionaryAsync(e => e.LayoutTypeId, cancellationToken: token);
 
         var dashboard = await _context.Dashboards
             .Include(db => db.Tabs)
@@ -475,7 +475,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
             await _context.SaveChangesAsync(token);
         }
 
-        var layoutTypes = await _context.LayoutTypes.ToDictionaryAsync(e => e.LayoutTypeId, cancellationToken: token);
+        var layoutTypes = await _context.LayoutTypes.AsNoTracking().ToDictionaryAsync(e => e.LayoutTypeId, cancellationToken: token);
 
         var dashboard = await _context.Dashboards
             .Include(db => db.Tabs)
@@ -504,7 +504,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
     /// <inheritdoc />
     public async Task<Widget?> GetWidgetAsync(Guid id, CancellationToken token = default) =>
-        await _context.Widgets.FirstOrDefaultAsync(e => e.WidgetId == id, cancellationToken: token);
+        await _context.Widgets.AsNoTracking().FirstOrDefaultAsync(e => e.WidgetId == id, cancellationToken: token);
 
     /// <inheritdoc />
     public async Task<WidgetPlacement?> GetWidgetPlacementAsync(Guid id, CancellationToken token = default) =>
@@ -518,15 +518,15 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     public async Task<List<WidgetPlacement>> GetWidgetsForTabAsync(DashboardTab tab, CancellationToken token = default) => await _context.GetWidgetsForTabAsync(tab, token: token);
 
     /// <inheritdoc />
-    public async Task<List<LayoutType>> GetLayoutTypesAsync(CancellationToken token = default) => await _context.LayoutTypes.ToListAsync(cancellationToken: token);
+    public async Task<List<LayoutType>> GetLayoutTypesAsync(CancellationToken token = default) => await _context.LayoutTypes.AsNoTracking().ToListAsync(cancellationToken: token);
 
     /// <inheritdoc />
-    public async Task<List<Widget>> GetWidgetsAsync(CancellationToken token = default) => await _context.Widgets.ToListAsync(cancellationToken: token);
+    public async Task<List<Widget>> GetWidgetsAsync(CancellationToken token = default) => await _context.Widgets.AsNoTracking().ToListAsync(cancellationToken: token);
 
     /// <inheritdoc />
     public async Task<List<Widget>> GetWidgetsForAsync(int planId = 0, CancellationToken token = default) =>
         planId > 0
-            ? await _context.Widgets.Where(u => u.Plans.Any(i => i.PlanId == planId))
+            ? await _context.Widgets.AsNoTracking().Where(u => u.Plans.Any(i => i.PlanId == planId))
                 .ToListAsync(cancellationToken: token)
             : await GetWidgetsAsync(token);
 

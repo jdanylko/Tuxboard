@@ -82,7 +82,7 @@ public static class TuxDbContextExtensions
     /// <returns><see cref="DashboardDefault"/></returns>
     public static DashboardDefault? GetDashboardTemplateFor(this ITuxDbContext context, int planId = 0)
     {
-        var layoutTypes = context.LayoutTypes.ToDictionary(e => e.LayoutTypeId);
+        var layoutTypes = context.LayoutTypes.AsNoTracking().ToDictionary(e => e.LayoutTypeId);
 
         var query = context.DashboardDefaults
             .Include(dt => dt.DashboardDefaultWidgets)
@@ -172,7 +172,7 @@ public static class TuxDbContextExtensions
         if (layout is null)
             return null;
 
-        var layoutTypes = context.LayoutTypes.ToDictionary(e => e.LayoutTypeId);
+        var layoutTypes = context.LayoutTypes.AsNoTracking().ToDictionary(e => e.LayoutTypeId);
         foreach (var row in layout.LayoutRows)
         {
             if (layoutTypes.TryGetValue(row.LayoutTypeId, out var lt))
@@ -304,7 +304,7 @@ public static class TuxDbContextExtensions
     public static async Task<DashboardDefault?> GetDashboardTemplateForAsync(this ITuxDbContext context,
         int planId = 0, CancellationToken token = default)
     {
-        var layoutTypes = await context.LayoutTypes.ToDictionaryAsync(e => e.LayoutTypeId, cancellationToken: token);
+        var layoutTypes = await context.LayoutTypes.AsNoTracking().ToDictionaryAsync(e => e.LayoutTypeId, cancellationToken: token);
 
         var query = context.DashboardDefaults
             .Include(dt => dt.DashboardDefaultWidgets)
@@ -413,7 +413,7 @@ public static class TuxDbContextExtensions
         if (layout is null)
             return null;
 
-        var layoutTypes = (await context.LayoutTypes.ToListAsync(cancellationToken: token))
+        var layoutTypes = (await context.LayoutTypes.AsNoTracking().ToListAsync(cancellationToken: token))
             .ToDictionary(e => e.LayoutTypeId);
         foreach (var row in layout.LayoutRows)
         {
