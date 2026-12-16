@@ -364,10 +364,10 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
     private void UpdatePreviousLayoutOrder(PlacementParameter param)
     {
-        // update placements from previous layout.
+        // Re-index the column the widget left (previous row, previous column).
         var placements = _context.GetPlacementsByLayout(param.PreviousLayoutRowId);
         var index = 0;
-        foreach (var wp in placements.Where(e => e.ColumnIndex == param.CurrentColumn).OrderBy(e => e.WidgetIndex))
+        foreach (var wp in placements.Where(e => e.ColumnIndex == param.PreviousColumn).OrderBy(e => e.WidgetIndex))
         {
             wp.WidgetIndex = index++;
         }
@@ -720,10 +720,10 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
     private async Task UpdatePreviousLayoutOrderAsync(PlacementParameter param, CancellationToken token = default)
     {
-        // update placements from previous layout.
+        // Re-index the column the widget left (previous row, previous column).
         var placements = await _context.GetPlacementsByLayoutAsync(param.PreviousLayoutRowId, token: token);
         var index = 0;
-        foreach (var wp in placements.Where(e => e.ColumnIndex == param.CurrentColumn).OrderBy(e => e.WidgetIndex))
+        foreach (var wp in placements.Where(e => e.ColumnIndex == param.PreviousColumn).OrderBy(e => e.WidgetIndex))
         {
             wp.WidgetIndex = index++;
         }
