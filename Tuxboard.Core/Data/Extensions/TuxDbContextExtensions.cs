@@ -71,6 +71,7 @@ public static class TuxDbContextExtensions
                 .ThenInclude(e => e.Widget)
             .Include(e => e.Layout)
                 .ThenInclude(f => f.LayoutRows)
+            .AsSplitQuery()
             .FirstOrDefault(e => e.DefaultId == id);
     }
 
@@ -89,7 +90,9 @@ public static class TuxDbContextExtensions
                 .ThenInclude(ddw => ddw.Widget)
             .Include(tab => tab.Layout)
                 .ThenInclude(lo => lo.LayoutRows)
+            .AsSplitQuery()
             .Where(y => !y.Layout.TabId.HasValue)
+            .OrderBy(y => y.DefaultId)
             .AsNoTracking();
 
         var result = planId > 0
@@ -122,6 +125,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .AsNoTracking()
             .Where(r => r.LayoutRowId == layoutRowId)
             .ToList();
@@ -146,6 +150,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .AsNoTracking()
             .Where(r => layoutRowIds.Contains(r.LayoutRowId))
             .ToList();
@@ -204,6 +209,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .AsNoTracking().Where(r => r.LayoutRow.Layout != null && r.LayoutRow.Layout.TabId == tabId)
             .ToList();
 
@@ -222,6 +228,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .FirstOrDefault(r => r.WidgetPlacementId == widgetPlacementId);
     }
 
@@ -349,6 +356,7 @@ public static class TuxDbContextExtensions
                 .ThenInclude(e => e.Widget)
             .Include(e => e.Layout)
                 .ThenInclude(f => f.LayoutRows)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(e => e.DefaultId == id, cancellationToken: token);
     }
 
@@ -369,7 +377,9 @@ public static class TuxDbContextExtensions
                 .ThenInclude(ddw => ddw.Widget)
             .Include(tab => tab.Layout)
                 .ThenInclude(lo => lo.LayoutRows)
-            .Where(y=> !y.Layout.TabId.HasValue)
+            .AsSplitQuery()
+            .Where(y => !y.Layout.TabId.HasValue)
+            .OrderBy(y => y.DefaultId)
             .AsNoTracking();
 
         var result = planId > 0
@@ -419,6 +429,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .AsNoTracking()
             .Where(r => r.LayoutRowId == layoutRowId)
             .ToListAsync(cancellationToken: token);
@@ -444,6 +455,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .AsNoTracking()
             .Where(r => layoutRowIds.Contains(r.LayoutRowId))
             .ToListAsync(cancellationToken: token);
@@ -505,6 +517,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
                 .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .AsNoTracking().Where(r => r.LayoutRow.Layout.TabId == tabId)
             .ToListAsync(cancellationToken: token);
 
@@ -525,6 +538,7 @@ public static class TuxDbContextExtensions
             .Include(e => e.WidgetSettings)
             .Include(e => e.Widget)
             .ThenInclude(w => w.WidgetDefaults)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(r => r.WidgetPlacementId == widgetPlacementId, cancellationToken: token);
 
     /// <summary>

@@ -3,7 +3,10 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Tuxboard.Core.Tests.Infrastructure.Services;
 
-/// <summary>Counts the SELECT commands that read the WidgetPlacement table.</summary>
+/// <summary>
+/// Counts the SELECT commands that read the WidgetPlacement table. A split query counts once per command
+/// (the placements, then each included collection).
+/// </summary>
 internal sealed class PlacementQueryCounter : DbCommandInterceptor
 {
     public int PlacementQueries { get; private set; }

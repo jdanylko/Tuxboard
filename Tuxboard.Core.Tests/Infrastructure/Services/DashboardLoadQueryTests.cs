@@ -11,7 +11,7 @@ namespace Tuxboard.Core.Tests.Infrastructure.Services;
 
 /// <summary>
 /// DATA-003 (ENG-STD-PERF-001): loading a dashboard must fetch the widget placements for all
-/// layout rows in one query, not one query per row, and save missing settings once.
+/// layout rows in one (split) query, not one query per row, and save missing settings once.
 /// </summary>
 public class DashboardLoadQueryTests : IDisposable
 {
@@ -91,7 +91,9 @@ public class DashboardLoadQueryTests : IDisposable
         var rows = dashboard!.Tabs.SelectMany(t => t.Layouts).SelectMany(l => l.LayoutRows)
             .ToDictionary(r => r.LayoutRowId);
 
-        Assert.Equal(1, _counter.PlacementQueries);
+        // One split query for all rows (DATA-006): placements, their settings, their widgets' defaults.
+        // A query per row would be 3 commands per row.
+        Assert.Equal(3, _counter.PlacementQueries);
         Assert.Equal(2, rows[_row1].WidgetPlacements.Count);
         Assert.Single(rows[_row2].WidgetPlacements);
         Assert.Empty(rows[_row3].WidgetPlacements);

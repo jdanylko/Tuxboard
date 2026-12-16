@@ -126,7 +126,8 @@ public class DashboardServicePlacementTests : IDisposable
 
     /// <summary>
     /// Reorder column 0 of row A to P3, P1, P2. The placements in the list are loaded in one query,
-    /// not one per item: one for the list, one for the returned placement, one for the previous column.
+    /// not one per item: one for the list, the returned placement as a split query (placement, settings,
+    /// defaults: 3 commands), and one for the previous column.
     /// </summary>
     private PlacementParameter ReorderRowAColumn0() => new()
     {
@@ -148,7 +149,7 @@ public class DashboardServicePlacementTests : IDisposable
         Assert.NotNull(result);
         Assert.Equal(_p2, result!.WidgetPlacementId);
         Assert.NotNull(result.Widget);
-        Assert.Equal(3, _counter.PlacementQueries);
+        Assert.Equal(5, _counter.PlacementQueries);
 
         using var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
         var byId = ctx.WidgetPlacements.AsNoTracking().ToDictionary(p => p.WidgetPlacementId);
