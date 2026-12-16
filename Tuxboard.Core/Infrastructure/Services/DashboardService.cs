@@ -174,77 +174,22 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     /// <inheritdoc />
     public bool SaveLayout(Guid tabId, List<LayoutOrder> newList)
     {
-        var oldLayout = _context.GetLayoutForTab(tabId);
-        if (oldLayout is null) return false;
-
         // Enforce: a layout must always contain at least one LayoutRow.
         if (newList.Count == 0) return false;
 
-        var success = true;
-        
-        // Add
-        foreach (var item in newList.Where(
-                     e => e.LayoutRowId.ToString() == string.Empty
-                          || e.LayoutRowId.Equals(Guid.Empty)))
-        {
-            _context.LayoutRows.Add(new LayoutRow
-            {
-                LayoutRowId  = Guid.NewGuid(),
-                LayoutId     = oldLayout.LayoutId,
-                LayoutTypeId = item.TypeId,
-                RowIndex     = item.Index
-            });
-            try
-            {
-                _context.SaveChanges();
-            }
-            catch (Exception ex)
-            {
-                LogSaveLayoutChangesFailed(ex);
-                success = false;
-            }
-        }
+        var layoutId = _context.Layouts
+            .Where(l => l.TabId == tabId)
+            .Select(l => (Guid?)l.LayoutId)
+            .FirstOrDefault();
+        if (layoutId is null) return false;
 
-        // Delete - stage all removals then save once
-        foreach (var layoutRow in oldLayout.LayoutRows.Where(e => newList.All(y => y.LayoutRowId != e.LayoutRowId)))
-        {
-            var loadedRow = _context.LayoutRows
-                .Include(r => r.WidgetPlacements)
-                .FirstOrDefault(e => e.LayoutRowId == layoutRow.LayoutRowId);
-            if (loadedRow is not null && !loadedRow.RowContainsWidgets())
-            {
-                _context.LayoutRows.Remove(loadedRow);
-            }
-            try
-            {
-                _context.SaveChanges();
-            }
-            catch (Exception ex)
-            {
-                LogSaveLayoutChangesFailed(ex);
-                success = false;
-            }
-        }
+        var rows = _context.LayoutRows
+            .Include(r => r.WidgetPlacements)
+            .Where(r => r.LayoutId == layoutId)
+            .ToList();
 
-        // Update - stage all index/type changes then save once
-        foreach (var item in newList)
-        {
-            var row = _context.LayoutRows.FirstOrDefault(y => y.LayoutRowId == item.LayoutRowId);
-            if (row != null)
-            {
-                row.RowIndex = item.Index;
-                row.LayoutTypeId = item.TypeId;
-                try
-                {
-                    _context.SaveChanges();
-                }
-                catch (Exception ex)
-                {
-                    LogSaveLayoutChangesFailed(ex);
-                    success = false;
-                }
-            }
-        }
+        if (!StageLayoutChanges(layoutId.Value, rows, newList)) return false;
+
         try
         {
             _context.SaveChanges();
@@ -255,7 +200,7 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
             return false;
         }
 
-        return success;
+        return true;
     }
 
     /// <inheritdoc />
@@ -613,79 +558,33 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     /// <inheritdoc />
     public async Task<bool> SaveLayoutAsync(Guid tabId, List<LayoutOrder> newList, CancellationToken token = default)
     {
-        var oldLayout = await _context.GetLayoutForTabAsync(tabId, token: token);
-        if (oldLayout is null) return false;
-
         // Enforce: a layout must always contain at least one LayoutRow.
         if (newList.Count == 0) return false;
 
-        var success = true;
+        var layoutId = await _context.Layouts
+            .Where(l => l.TabId == tabId)
+            .Select(l => (Guid?)l.LayoutId)
+            .FirstOrDefaultAsync(token);
+        if (layoutId is null) return false;
 
-        // Add
-        foreach (var item in newList.Where(
-                     e => e.LayoutRowId.ToString() == string.Empty
-                          || e.LayoutRowId.Equals(Guid.Empty)))
+        var rows = await _context.LayoutRows
+            .Include(r => r.WidgetPlacements)
+            .Where(r => r.LayoutId == layoutId)
+            .ToListAsync(token);
+
+        if (!StageLayoutChanges(layoutId.Value, rows, newList)) return false;
+
+        try
         {
-            _context.LayoutRows.Add(new LayoutRow
-            {
-                LayoutRowId  = Guid.NewGuid(),
-                LayoutId     = oldLayout.LayoutId,
-                LayoutTypeId = item.TypeId,
-                RowIndex     = item.Index
-            });
-            try
-            {
-                await _context.SaveChangesAsync(token);
-            }
-            catch (Exception ex)
-            {
-                LogSaveLayoutChangesFailed(ex);
-                success = false;
-            }
+            await _context.SaveChangesAsync(token);
+        }
+        catch (DbUpdateException ex)
+        {
+            LogSaveLayoutChangesFailed(ex);
+            return false;
         }
 
-        // Delete - stage all removals then save once
-        foreach (var layoutRow in oldLayout.LayoutRows.Where(e => newList.All(y => y.LayoutRowId != e.LayoutRowId)))
-        {
-            var loadedRow = await _context.LayoutRows
-                .Include(r => r.WidgetPlacements)
-                .FirstOrDefaultAsync(e => e.LayoutRowId == layoutRow.LayoutRowId, cancellationToken: token);
-            if (loadedRow is not null && !loadedRow.RowContainsWidgets())
-            {
-                _context.LayoutRows.Remove(loadedRow);
-            }
-            try
-            {
-                await _context.SaveChangesAsync(token);
-            }
-            catch (Exception ex)
-            {
-                LogSaveLayoutChangesFailed(ex);
-                success = false;
-            }
-        }
-
-        // Update - stage all index/type changes then save once
-        foreach (var item in newList)
-        {
-            var row = await _context.LayoutRows.FirstOrDefaultAsync(y => y.LayoutRowId == item.LayoutRowId, cancellationToken: token);
-            if (row is null)
-                continue;
-
-            row.RowIndex = item.Index;
-            row.LayoutTypeId = item.TypeId;
-            try
-            {
-                await _context.SaveChangesAsync(token);
-            }
-            catch (Exception ex)
-            {
-                LogSaveLayoutChangesFailed(ex);
-                success = false;
-            }
-        }
-
-        return success;
+        return true;
     }
 
     /// <inheritdoc />
@@ -879,6 +778,49 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     {
         _context.WidgetPlacements.Add(placement);
         return await _context.SaveChangesAsync(token);
+    }
+
+    /// <summary>
+    /// Stages the adds, deletes and updates of a SaveLayout call on the layout's own rows, without saving.
+    /// A row in the list is updated, a new entry (no id) is added, and a row left out is deleted unless it
+    /// holds widgets. Ids that are not rows of this layout are ignored (ACC-003). Returns false, staging
+    /// nothing, when the layout would be left with no rows.
+    /// </summary>
+    private bool StageLayoutChanges(Guid layoutId, List<LayoutRow> rows, List<LayoutOrder> newList)
+    {
+        var ordersById = new Dictionary<Guid, LayoutOrder>();
+        foreach (var order in newList.Where(o => o.LayoutRowId is not null && o.LayoutRowId != Guid.Empty))
+            ordersById[order.LayoutRowId!.Value] = order;   // the last entry for an id wins
+
+        var additions = newList
+            .Where(o => o.LayoutRowId is null || o.LayoutRowId == Guid.Empty)
+            .Select(o => new LayoutRow
+            {
+                LayoutRowId  = Guid.NewGuid(),
+                LayoutId     = layoutId,
+                LayoutTypeId = o.TypeId,
+                RowIndex     = o.Index
+            })
+            .ToList();
+
+        var kept = rows.Count(r => ordersById.ContainsKey(r.LayoutRowId) || r.RowContainsWidgets());
+        if (kept + additions.Count == 0) return false;
+
+        foreach (var row in rows)
+        {
+            if (ordersById.TryGetValue(row.LayoutRowId, out var order))
+            {
+                row.RowIndex = order.Index;
+                row.LayoutTypeId = order.TypeId;
+            }
+            else if (!row.RowContainsWidgets())
+            {
+                _context.LayoutRows.Remove(row);
+            }
+        }
+
+        _context.LayoutRows.AddRange(additions);
+        return true;
     }
 
     private static List<LayoutRow> GetLayoutRows(Dashboard<T> dashboard) =>

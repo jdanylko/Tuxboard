@@ -250,6 +250,151 @@ public class DashboardServiceLayoutTests : IDisposable
     }
 
     // -------------------------------------------------------------------------
+    // SaveLayout: one save for the whole change (DATA), scoped to the tab's layout
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Three rows: row 0 holds a widget, rows 1 and 2 are empty. The new list keeps row 1
+    /// (index 1, type B), adds a row (index 2) and omits rows 0 and 2.
+    /// Expected: row 0 stays (it has a widget), row 2 is deleted, row 1 is updated, one row is added.
+    /// </summary>
+    private (Guid tabId, Guid layoutId, List<Guid> rowIds, List<LayoutOrder> newList) SeedMixedChange(
+        TestTuxDbContext<int> context)
+    {
+        var (tabId, layoutId, rowIds) = SeedLayout(context, 3);
+
+        var widget = new Widget { Name = "w", Title = "W", Description = "", ImageUrl = "", GroupName = "G" };
+        context.Widgets.Add(widget);
+        context.WidgetPlacements.Add(new WidgetPlacement { LayoutRowId = rowIds[0], WidgetId = widget.WidgetId });
+        context.SaveChanges();
+
+        var newList = new List<LayoutOrder>
+        {
+            new() { LayoutRowId = rowIds[1], Index = 1, TypeId = TypeB },
+            new() { LayoutRowId = null, Index = 2, TypeId = TypeA }
+        };
+        return (tabId, layoutId, rowIds, newList);
+    }
+
+    private void AssertMixedChangeSaved(Guid layoutId, List<Guid> rowIds)
+    {
+        using var verifyCtx = CreateContext();
+        var rows = verifyCtx.LayoutRows.AsNoTracking().Where(r => r.LayoutId == layoutId).ToList();
+
+        Assert.Contains(rows, r => r.LayoutRowId == rowIds[0]);
+        Assert.DoesNotContain(rows, r => r.LayoutRowId == rowIds[2]);
+        var updated = rows.Single(r => r.LayoutRowId == rowIds[1]);
+        Assert.Equal(1, updated.RowIndex);
+        Assert.Equal(TypeB, updated.LayoutTypeId);
+        var added = rows.Single(r => !rowIds.Contains(r.LayoutRowId));
+        Assert.Equal(2, added.RowIndex);
+        Assert.Equal(TypeA, added.LayoutTypeId);
+        Assert.Equal(3, rows.Count);
+    }
+
+    [Fact]
+    public void SaveLayout_AddDeleteAndUpdate_SavesOnce()
+    {
+        using var seedCtx = CreateContext();
+        var (tabId, layoutId, rowIds, newList) = SeedMixedChange(seedCtx);
+
+        using var context = CreateContext();
+        var result = CreateService(context).SaveLayout(tabId, newList);
+
+        Assert.True(result);
+        Assert.Equal(1, context.SaveChangesCallCount);
+        AssertMixedChangeSaved(layoutId, rowIds);
+    }
+
+    [Fact]
+    public async Task SaveLayoutAsync_AddDeleteAndUpdate_SavesOnce()
+    {
+        await using var seedCtx = CreateContext();
+        var (tabId, layoutId, rowIds, newList) = SeedMixedChange(seedCtx);
+
+        await using var context = CreateContext();
+        var result = await CreateService(context).SaveLayoutAsync(tabId, newList, TestContext.Current.CancellationToken);
+
+        Assert.True(result);
+        Assert.Equal(1, context.SaveChangesAsyncCallCount);
+        AssertMixedChangeSaved(layoutId, rowIds);
+    }
+
+    /// <summary>
+    /// A failed save (a new row with an unknown layout type breaks a foreign key) returns false
+    /// and leaves the layout exactly as it was: the valid update in the same call is not saved either.
+    /// </summary>
+    [Fact]
+    public async Task SaveLayoutAsync_WhenSaveFails_ReturnsFalseAndSavesNothing()
+    {
+        await using var seedCtx = CreateContext();
+        var (tabId, _, rowIds) = SeedLayout(seedCtx, 1);
+
+        await using var context = CreateContext();
+        var result = await CreateService(context).SaveLayoutAsync(tabId, new List<LayoutOrder>
+        {
+            new() { LayoutRowId = rowIds[0], Index = 1, TypeId = TypeB },
+            new() { LayoutRowId = null, Index = 2, TypeId = 999 }
+        }, TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+        await using var verifyCtx = CreateContext();
+        var rows = verifyCtx.LayoutRows.AsNoTracking().ToList();
+        Assert.Single(rows);
+        Assert.Equal(TypeA, rows[0].LayoutTypeId);
+    }
+
+    /// <summary>
+    /// ACC-003: a row id from another layout in the list is ignored, not updated.
+    /// </summary>
+    [Fact]
+    public void SaveLayout_IgnoresRowsFromAnotherLayout()
+    {
+        using var seedCtx = CreateContext();
+        var (tabId, _, rowIds) = SeedLayout(seedCtx, 1);
+        var otherLayoutId = Guid.NewGuid();
+        var otherRowId = Guid.NewGuid();
+        seedCtx.Layouts.Add(new Layout { LayoutId = otherLayoutId, LayoutIndex = 1 });
+        seedCtx.LayoutRows.Add(new LayoutRow
+            { LayoutRowId = otherRowId, LayoutId = otherLayoutId, LayoutTypeId = TypeA, RowIndex = 1 });
+        seedCtx.SaveChanges();
+
+        using var context = CreateContext();
+        var result = CreateService(context).SaveLayout(tabId, new List<LayoutOrder>
+        {
+            new() { LayoutRowId = rowIds[0], Index = 1, TypeId = TypeA },
+            new() { LayoutRowId = otherRowId, Index = 9, TypeId = TypeB }
+        });
+
+        Assert.True(result);
+        using var verifyCtx = CreateContext();
+        var other = verifyCtx.LayoutRows.Find(otherRowId)!;
+        Assert.Equal(1, other.RowIndex);
+        Assert.Equal(TypeA, other.LayoutTypeId);
+    }
+
+    /// <summary>
+    /// A list that names no row of this layout and adds none would delete every row.
+    /// The layout must keep at least one row, so the call is refused.
+    /// </summary>
+    [Fact]
+    public async Task SaveLayoutAsync_WhenListWouldRemoveEveryRow_ReturnsFalseAndKeepsRows()
+    {
+        await using var seedCtx = CreateContext();
+        var (tabId, _, rowIds) = SeedLayout(seedCtx, 1);
+
+        await using var context = CreateContext();
+        var result = await CreateService(context).SaveLayoutAsync(tabId, new List<LayoutOrder>
+        {
+            new() { LayoutRowId = Guid.NewGuid(), Index = 1, TypeId = TypeA }
+        }, TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+        await using var verifyCtx = CreateContext();
+        Assert.NotNull(await verifyCtx.LayoutRows.FindAsync(new object[] { rowIds[0] }, TestContext.Current.CancellationToken));
+    }
+
+    // -------------------------------------------------------------------------
     // SaveWidgetPlacement
     // -------------------------------------------------------------------------
 
