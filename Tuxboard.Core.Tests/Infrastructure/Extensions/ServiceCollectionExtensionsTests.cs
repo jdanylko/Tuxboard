@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Tuxboard.Core.Configuration;
@@ -101,5 +102,82 @@ public class ServiceCollectionExtensionsTests
         object?[] args = [services, nullArg];
         var ex = Assert.Throws<TargetInvocationException>(() => method.Invoke(null, args));
         Assert.IsType<ArgumentNullException>(ex.InnerException);
+    }
+
+    // -------------------------------------------------------------------------
+    // DATA-007: ITuxDbContext<T> is the request's scoped TuxDbContext<T>, not a new one per resolve
+    // -------------------------------------------------------------------------
+
+    private const string CustomSchema = "custom";
+
+    public static TheoryData<string> Overloads => new() { "configuration", "setupConfig" };
+
+    private static ServiceProvider BuildProvider(string overload)
+    {
+        ServiceCollection services = new();
+        if (overload == "configuration")
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["TuxboardConfig:ConnectionString"] = "Server=.;Database=Tuxboard;Trusted_Connection=True",
+                    ["TuxboardConfig:Schema"] = CustomSchema
+                })
+                .Build();
+            services.AddTuxboardDashboard<int>(configuration);
+        }
+        else
+        {
+            services.AddTuxboardDashboard<int>(c =>
+            {
+                c.ConnectionString = "Server=.;Database=Tuxboard;Trusted_Connection=True";
+                c.Schema = CustomSchema;
+            });
+        }
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+    }
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void AddTuxboardDashboard_InOneScope_InterfaceAndContextAreTheSameInstance(string overload)
+    {
+        using var provider = BuildProvider(overload);
+        using var scope = provider.CreateScope();
+
+        var first = scope.ServiceProvider.GetRequiredService<ITuxDbContext<int>>();
+        var second = scope.ServiceProvider.GetRequiredService<ITuxDbContext<int>>();
+        var concrete = scope.ServiceProvider.GetRequiredService<TuxDbContext<int>>();
+
+        Assert.Same(first, second);
+        Assert.Same(concrete, first);
+    }
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void AddTuxboardDashboard_InDifferentScopes_ContextsDiffer(string overload)
+    {
+        using var provider = BuildProvider(overload);
+        using var scope1 = provider.CreateScope();
+        using var scope2 = provider.CreateScope();
+
+        Assert.NotSame(
+            scope1.ServiceProvider.GetRequiredService<ITuxDbContext<int>>(),
+            scope2.ServiceProvider.GetRequiredService<ITuxDbContext<int>>());
+    }
+
+    /// <summary>
+    /// The context reads its schema from IOptions&lt;TuxboardConfig&gt;. The registration must supply the
+    /// configured values: before, the context either could not be built or silently used the defaults (dbo).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void AddTuxboardDashboard_ContextUsesTheConfiguredSchema(string overload)
+    {
+        using var provider = BuildProvider(overload);
+        using var scope = provider.CreateScope();
+
+        var context = scope.ServiceProvider.GetRequiredService<TuxDbContext<int>>();
+
+        Assert.Equal(CustomSchema, context.Model.GetDefaultSchema());
     }
 }

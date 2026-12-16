@@ -29,6 +29,8 @@ public static class ServiceCollectionExtensions
         TuxboardConfig appConfig = new();
         section.Bind(appConfig);
         services.AddSingleton<ITuxboardConfig>(appConfig);
+        // TuxDbContext<T> reads its schema and seed flag from IOptions<TuxboardConfig>.
+        services.Configure<TuxboardConfig>(section);
 
         var assemblyName = Assembly.GetCallingAssembly().GetName().Name;
 
@@ -40,7 +42,8 @@ public static class ServiceCollectionExtensions
 
         // For Dependency Injection
         services.AddTransient<IDashboardService<T>, DashboardService<T>>();
-        services.AddTransient<ITuxDbContext<T>, TuxDbContext<T>>();
+        // Resolve the interface to the request's scoped context (DATA-007), not a new context per resolve.
+        services.AddScoped<ITuxDbContext<T>>(sp => sp.GetRequiredService<TuxDbContext<T>>());
 
         return services;
     }
@@ -59,6 +62,8 @@ public static class ServiceCollectionExtensions
         TuxboardConfig appConfig = new();
         setupConfig(appConfig);
         services.AddSingleton<ITuxboardConfig>(appConfig);
+        // TuxDbContext<T> reads its schema and seed flag from IOptions<TuxboardConfig>.
+        services.Configure(setupConfig);
 
         var assemblyName = Assembly.GetCallingAssembly().GetName().Name;
 
@@ -68,7 +73,8 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddTransient<IDashboardService<T>, DashboardService<T>>();
-        services.AddTransient<ITuxDbContext<T>, TuxDbContext<T>>();
+        // Resolve the interface to the request's scoped context (DATA-007), not a new context per resolve.
+        services.AddScoped<ITuxDbContext<T>>(sp => sp.GetRequiredService<TuxDbContext<T>>());
 
         return services;
     }
