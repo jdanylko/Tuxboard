@@ -1,0 +1,18 @@
+# ASYNC-001: do not block on tasks
+P:System.Threading.Tasks.Task`1.Result;Do not block on tasks; use await (ASYNC-001)
+M:System.Threading.Tasks.Task.Wait();Do not block on tasks; use await (ASYNC-001)
+M:System.Threading.Tasks.Task.Wait(System.Int32);Do not block on tasks; use await (ASYNC-001)
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Do not block on tasks; use await (ASYNC-001)
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Do not block on tasks; use await Task.WhenAll (ASYNC-001)
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult();Do not block on tasks; use await (ASYNC-001)
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult();Do not block on tasks; use await (ASYNC-001)
+
+# MEM-004: do not force collections
+M:System.GC.Collect();Do not force garbage collection (MEM-004)
+M:System.GC.Collect(System.Int32);Do not force garbage collection (MEM-004)
+M:System.GC.Collect(System.Int32,System.GCCollectionMode);Do not force garbage collection (MEM-004)
+
+# IO-001: use IHttpClientFactory
+M:System.Net.Http.HttpClient.#ctor;Use IHttpClientFactory (IO-001)
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler);Use IHttpClientFactory (IO-001)
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boolean);Use IHttpClientFactory (IO-001)

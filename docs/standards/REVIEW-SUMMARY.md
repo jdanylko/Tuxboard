@@ -1,0 +1,15 @@
+## Standards review summary
+- Scope: uncommitted diff, 5 `.cs` files (DashboardService.cs, Layout.cs, LayoutRow.cs, WidgetPlacement.cs, WidgetConfiguration.cs), +20/-16. Untracked install files (configs, docs, tools) were not reviewed.
+- Standards applied: PERF-001, SEC-001, csharp-standards.md, standards.md
+- Result: PASS (0 blocking, 0 advisory)
+- Blocking (MUST / MUST NOT): none
+- Advisory (SHOULD): none
+- Checks run:
+  - `dotnet build --no-incremental` with security/performance globalconfigs at `error` and warnings-as-errors on: 0 warnings, 0 errors (passed)
+  - `dotnet test`: 66 passed, 0 failed (passed)
+  - `tools/scan.sh`: ran; hits outside the diff are leads only. The 6 static-collection hits are the new private `static readonly string[]` (never mutated) plus 5 method return types: no leaks
+- Not checked:
+  - Rules with no analyzer (ACC, CFG, SUP, CRY, INJ, DES, AUTH, INT): the diff does not touch those areas
+  - Behaviour against real EF navigation properties or lazy loading (tests use SQLite)
+  - Existing code outside the diff
+- Next: commit these changes, then move the untracked `AspNetStandards-1.0.0.zip` out of the repo root or add it to `.gitignore`.

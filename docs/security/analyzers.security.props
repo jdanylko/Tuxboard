@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    The BASELINE run of ENG-STD-SEC-001's analyzer diagnostics. The always-on rules (security.globalconfig) are loaded by Directory.Build.props; this file adds the ones too numerous to show
+    on each compile (analyzers.baseline.globalconfig: CA1031), and lets the run ignore TreatWarningsAsErrors:
+
+      dotnet build <your>.sln -c Debug [no-incremental switch] -p:TreatWarningsAsErrors=false ^
+        -p:CustomBeforeDirectoryBuildProps=<full path to this file> -nologo -v:q -clp:NoSummary > security.log
+
+    Then: python tools/summarize-security.py security.log
+    ([no-incremental switch] = dotnet build's switch of that name, two dashes in front: an up-to-date project is not compiled again, so it would report nothing.
+    Two dashes cannot be written inside this XML comment.)
+  -->
+  <PropertyGroup>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)analyzers.baseline.globalconfig" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,33 @@
+is_global = true
+
+# The analyzer diagnostics of ENG-STD-PERF-001 section 6.2. Load this file from Directory.Build.props, skipping test projects (see config/Directory.Build.props.sample).
+# Shipped at `error`, the target state. On an existing codebase, change them to `warning` first, clear the baseline, then back to `error`. A finding then fails the build: fix it, or, after review, suppress it at the
+# code with [SuppressMessage(..., Justification = "...")]. Never lower a rule here or relax it in a project (WarningsNotAsErrors, NoWarn).
+#
+# CA2100 (SQL built from a string) is a security rule and is in security.globalconfig.
+
+dotnet_diagnostic.CA1848.severity = error
+dotnet_diagnostic.CA2016.severity = error
+dotnet_diagnostic.CA1869.severity = error
+dotnet_diagnostic.CA2213.severity = error
+dotnet_diagnostic.CA1001.severity = error
+dotnet_diagnostic.CA1816.severity = error
+dotnet_diagnostic.CA2000.severity = error
+dotnet_diagnostic.CA1851.severity = error
+dotnet_diagnostic.CA1835.severity = error
+dotnet_diagnostic.CA1846.severity = error
+dotnet_diagnostic.CA1829.severity = error
+dotnet_diagnostic.CA1860.severity = error
+dotnet_diagnostic.CA1861.severity = error
+dotnet_diagnostic.CA1862.severity = error
+dotnet_diagnostic.CA1854.severity = error
+dotnet_diagnostic.CA1859.severity = error
+dotnet_diagnostic.CA1870.severity = error
+dotnet_diagnostic.CA2014.severity = error
+
+# Rules from packages (ENG-STD-PERF-001 6.1 and 6.3). These do nothing until the package is referenced, and an unknown ID is silently ignored.
+# Microsoft.VisualStudio.Threading.Analyzers
+dotnet_diagnostic.VSTHRD002.severity = error
+dotnet_diagnostic.VSTHRD100.severity = error
+# Microsoft.CodeAnalysis.BannedApiAnalyzers (BannedSymbols.txt)
+dotnet_diagnostic.RS0030.severity = error

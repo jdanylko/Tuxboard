@@ -1,0 +1,13 @@
+<!-- Directory.Build.targets -->
+<Project>
+  <ItemGroup Condition="'$(IsHighPerformanceAssembly)' != 'true'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.NonHighPerformance.txt" />
+  </ItemGroup>
+
+  <!-- HP-202 guard -->
+  <Target Name="GuardUnsafeBlocks" BeforeTargets="CoreCompile"
+          Condition="'$(AllowUnsafeBlocks)' == 'true' and '$(IsHighPerformanceAssembly)' != 'true'">
+    <Error Code="HP202"
+           Text="AllowUnsafeBlocks is only permitted in high-performance assemblies (HP-202)." />
+  </Target>
+</Project>

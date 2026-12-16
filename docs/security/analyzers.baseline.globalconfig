@@ -1,0 +1,5 @@
+is_global = true
+
+# Reported only by the baseline run (analyzers.security.props (config/)), not in every build: too many reviewed-later hits to show on each compile.
+# EXC-003 (ENG-STD-SEC-001): do not catch general exception types.
+dotnet_diagnostic.CA1031.severity = warning

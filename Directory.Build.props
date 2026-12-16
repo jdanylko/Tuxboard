@@ -1,0 +1,17 @@
+<Project>
+
+  <!--
+    Copy to your repository root as Directory.Build.props (or merge into the one you have), and copy config/security.globalconfig and config/performance.globalconfig next to it.
+    ENG-STD-SEC-001 and ENG-STD-PERF-001: the security rules apply to every project, the performance rules to production code only (not projects whose name ends in Tests).
+    Adopt in steps: leave the rules at `warning`, clear the baseline, then set them to `error` and keep TreatWarningsAsErrors on.
+  -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)security.globalconfig" />
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)performance.globalconfig" Condition="!$(MSBuildProjectName.EndsWith('Tests'))" />
+  </ItemGroup>
+
+</Project>
