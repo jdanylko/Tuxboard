@@ -1,7 +1,5 @@
-using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Tuxboard.Core.Configuration;
@@ -154,38 +152,6 @@ public class DashboardLoadQueryTests : IDisposable
 
             Assert.Equal(1, ctx.SaveChangesAsyncCallCount);
             AssertLoaded(dashboard);
-        }
-    }
-
-    /// <summary>Counts the SELECT commands that read the WidgetPlacement table.</summary>
-    private sealed class PlacementQueryCounter : DbCommandInterceptor
-    {
-        public int PlacementQueries { get; private set; }
-
-        public void Reset() => PlacementQueries = 0;
-
-        private void Count(DbCommand command)
-        {
-            if (command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
-                && command.CommandText.Contains("FROM \"WidgetPlacement\"", StringComparison.Ordinal))
-            {
-                PlacementQueries++;
-            }
-        }
-
-        public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command,
-            CommandEventData eventData, InterceptionResult<DbDataReader> result)
-        {
-            Count(command);
-            return result;
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
-            CommandEventData eventData, InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            Count(command);
-            return ValueTask.FromResult(result);
         }
     }
 }

@@ -17,6 +17,7 @@ namespace Tuxboard.Core.Tests.Infrastructure.Services;
 public class DashboardServicePlacementTests : IDisposable
 {
     private readonly SqliteConnection _connection;
+    private readonly PlacementQueryCounter _counter = new();
     private readonly DbContextOptions<TuxDbContext<int>> _dbOptions;
     private readonly IOptions<TuxboardConfig> _config = Options.Create(new TuxboardConfig { Schema = "dbo" });
 
@@ -32,7 +33,10 @@ public class DashboardServicePlacementTests : IDisposable
     {
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
-        _dbOptions = new DbContextOptionsBuilder<TuxDbContext<int>>().UseSqlite(_connection).Options;
+        _dbOptions = new DbContextOptionsBuilder<TuxDbContext<int>>()
+            .UseSqlite(_connection)
+            .AddInterceptors(_counter)
+            .Options;
 
         using var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
         ctx.Database.EnsureCreated();
@@ -118,5 +122,63 @@ public class DashboardServicePlacementTests : IDisposable
 
         Assert.NotNull(result);
         AssertReordered();
+    }
+
+    /// <summary>
+    /// Reorder column 0 of row A to P3, P1, P2. The placements in the list are loaded in one query,
+    /// not one per item: one for the list, one for the returned placement, one for the previous column.
+    /// </summary>
+    private PlacementParameter ReorderRowAColumn0() => new()
+    {
+        PlacementId = _p2,
+        PreviousLayoutRowId = _rowA,
+        PreviousColumn = 0,
+        CurrentLayoutRowId = _rowA,
+        CurrentColumn = 0,
+        PlacementList = new List<PlacementItem>
+        {
+            new() { PlacementId = _p3, Index = 0 },
+            new() { PlacementId = _p1, Index = 1 },
+            new() { PlacementId = _p2, Index = 2 }
+        }
+    };
+
+    private void AssertReorderedInColumn0(WidgetPlacement? result)
+    {
+        Assert.NotNull(result);
+        Assert.Equal(_p2, result!.WidgetPlacementId);
+        Assert.NotNull(result.Widget);
+        Assert.Equal(3, _counter.PlacementQueries);
+
+        using var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
+        var byId = ctx.WidgetPlacements.AsNoTracking().ToDictionary(p => p.WidgetPlacementId);
+        Assert.Equal(0, byId[_p3].WidgetIndex);
+        Assert.Equal(1, byId[_p1].WidgetIndex);
+        Assert.Equal(2, byId[_p2].WidgetIndex);
+        Assert.Equal(5, byId[_q1].WidgetIndex);
+    }
+
+    [Fact]
+    public void SaveWidgetPlacement_Reorder_LoadsListedPlacementsInOneQuery()
+    {
+        using var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
+        var service = new DashboardService<int>(ctx, NullLogger<DashboardService<int>>.Instance);
+        _counter.Reset();
+
+        var result = service.SaveWidgetPlacement(ReorderRowAColumn0());
+
+        AssertReorderedInColumn0(result);
+    }
+
+    [Fact]
+    public async Task SaveWidgetPlacementAsync_Reorder_LoadsListedPlacementsInOneQuery()
+    {
+        await using var ctx = new TestTuxDbContext<int>(_dbOptions, _config);
+        var service = new DashboardService<int>(ctx, NullLogger<DashboardService<int>>.Instance);
+        _counter.Reset();
+
+        var result = await service.SaveWidgetPlacementAsync(ReorderRowAColumn0(), TestContext.Current.CancellationToken);
+
+        AssertReorderedInColumn0(result);
     }
 }

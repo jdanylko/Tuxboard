@@ -289,18 +289,13 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
     private WidgetPlacement? UpdateNewLayoutOrder(PlacementParameter param)
     {
-        foreach (var plItem in param.PlacementList)
-        {
-            var wp = _context.GetWidgetPlacement(plItem.PlacementId);
-            if (wp == null) continue;
+        // Load every listed placement in one query (DATA-003), not one query per item.
+        var ids = param.PlacementList.Select(p => p.PlacementId).Distinct().ToList();
+        var placements = _context.WidgetPlacements
+            .Where(p => ids.Contains(p.WidgetPlacementId))
+            .ToList();
 
-            if (wp.WidgetPlacementId == param.PlacementId)
-            {
-                wp.LayoutRowId = param.CurrentLayoutRowId;
-                wp.ColumnIndex = param.CurrentColumn;
-            }
-            wp.WidgetIndex = plItem.Index;
-        }
+        ApplyNewLayoutOrder(param, placements);
 
         _context.SaveChanges();
 
@@ -599,18 +594,13 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
     private async Task<WidgetPlacement?> UpdateNewLayoutOrderAsync(PlacementParameter param, CancellationToken token = default)
     {
-        foreach (var plItem in param.PlacementList)
-        {
-            var wp = await _context.GetWidgetPlacementAsync(plItem.PlacementId, token: token);
-            if (wp is null) continue;
+        // Load every listed placement in one query (DATA-003), not one query per item.
+        var ids = param.PlacementList.Select(p => p.PlacementId).Distinct().ToList();
+        var placements = await _context.WidgetPlacements
+            .Where(p => ids.Contains(p.WidgetPlacementId))
+            .ToListAsync(token);
 
-            if (wp.WidgetPlacementId == param.PlacementId)
-            {
-                wp.LayoutRowId = param.CurrentLayoutRowId;
-                wp.ColumnIndex = param.CurrentColumn;
-            }
-            wp.WidgetIndex = plItem.Index;
-        }
+        ApplyNewLayoutOrder(param, placements);
 
         await _context.SaveChangesAsync(token);
 
@@ -821,6 +811,26 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
         _context.LayoutRows.AddRange(additions);
         return true;
+    }
+
+    /// <summary>
+    /// Applies the new order of a move: each listed placement gets its index (the last entry for an id wins),
+    /// and the moved placement also gets its new row and column. Ids not found are skipped.
+    /// </summary>
+    private static void ApplyNewLayoutOrder(PlacementParameter param, List<WidgetPlacement> placements)
+    {
+        var byId = placements.ToDictionary(p => p.WidgetPlacementId);
+        foreach (var plItem in param.PlacementList)
+        {
+            if (!byId.TryGetValue(plItem.PlacementId, out var wp)) continue;
+
+            if (wp.WidgetPlacementId == param.PlacementId)
+            {
+                wp.LayoutRowId = param.CurrentLayoutRowId;
+                wp.ColumnIndex = param.CurrentColumn;
+            }
+            wp.WidgetIndex = plItem.Index;
+        }
     }
 
     private static List<LayoutRow> GetLayoutRows(Dashboard<T> dashboard) =>
