@@ -130,6 +130,30 @@ public static class TuxDbContextExtensions
     }
 
     /// <summary>
+    /// Get the Widget Placements for several LayoutRows in one query synchronously (DATA-003: avoids a query per row).
+    /// Missing settings are created and saved once for the whole set.
+    /// </summary>
+    /// <param name="context"><see cref="ITuxDbContext"/></param>
+    /// <param name="layoutRowIds">Layout Row IDs</param>
+    /// <returns><see cref="List{WidgetPlacement}"/></returns>
+    public static List<WidgetPlacement> GetPlacementsByLayoutRows(this ITuxDbContext context,
+        IReadOnlyCollection<Guid> layoutRowIds)
+    {
+        if (layoutRowIds.Count == 0)
+            return new List<WidgetPlacement>();
+
+        var placements = context.WidgetPlacements
+            .Include(e => e.WidgetSettings)
+            .Include(e => e.Widget)
+                .ThenInclude(w => w.WidgetDefaults)
+            .AsNoTracking()
+            .Where(r => layoutRowIds.Contains(r.LayoutRowId))
+            .ToList();
+
+        return context.UpdateMissingSettings(placements);
+    }
+
+    /// <summary>
     /// Return a Layout by ID synchronously
     /// </summary>
     /// <param name="context"><see cref="ITuxDbContext"/></param>
@@ -339,6 +363,31 @@ public static class TuxDbContextExtensions
                 .ThenInclude(w => w.WidgetDefaults)
             .AsNoTracking()
             .Where(r => r.LayoutRowId == layoutRowId)
+            .ToListAsync(cancellationToken: token);
+
+        return await UpdateMissingSettingsAsync(context, placements, token);
+    }
+
+    /// <summary>
+    /// Get the Widget Placements for several LayoutRows in one query asynchronously (DATA-003: avoids a query per row).
+    /// Missing settings are created and saved once for the whole set.
+    /// </summary>
+    /// <param name="context"><see cref="ITuxDbContext"/></param>
+    /// <param name="layoutRowIds">Layout Row IDs</param>
+    /// <param name="token"><see cref="CancellationToken"/> (optional)</param>
+    /// <returns><see cref="List{WidgetPlacement}"/></returns>
+    public static async Task<List<WidgetPlacement>> GetPlacementsByLayoutRowsAsync(this ITuxDbContext context,
+        IReadOnlyCollection<Guid> layoutRowIds, CancellationToken token = default)
+    {
+        if (layoutRowIds.Count == 0)
+            return new List<WidgetPlacement>();
+
+        var placements = await context.WidgetPlacements
+            .Include(e => e.WidgetSettings)
+            .Include(e => e.Widget)
+                .ThenInclude(w => w.WidgetDefaults)
+            .AsNoTracking()
+            .Where(r => layoutRowIds.Contains(r.LayoutRowId))
             .ToListAsync(cancellationToken: token);
 
         return await UpdateMissingSettingsAsync(context, placements, token);

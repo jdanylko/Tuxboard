@@ -58,16 +58,9 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
 
         var layoutTypes = _context.LayoutTypes.ToDictionary(e => e.LayoutTypeId);
 
-        // Assign the LayoutTypes to each row; get the settings for the WidgetPlacements.
-        foreach (var tab in dashboard.Tabs)
-        {
-            foreach (var row in tab.GetLayouts().SelectMany(layout => layout.LayoutRows))
-            {
-                if (layoutTypes.TryGetValue(row.LayoutTypeId, out var lt))
-                    row.LayoutType = lt;
-                row.WidgetPlacements = _context.GetPlacementsByLayoutRow(row.LayoutRowId);
-            }
-        }
+        // Assign the LayoutTypes to each row; load the placements for all rows in one query (DATA-003).
+        var rows = GetLayoutRows(dashboard);
+        AttachRowData(rows, layoutTypes, _context.GetPlacementsByLayoutRows(rows.Select(r => r.LayoutRowId).ToList()));
 
         dashboard.Settings = config;
 
@@ -92,16 +85,9 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
         if (dashboard is null)
             return null;
 
-        // Assign the LayoutTypes to each row; get the settings for the WidgetPlacements.
-        foreach (var tab in dashboard.Tabs)
-        {
-            foreach (var row in tab.GetLayouts().SelectMany(layout => layout.LayoutRows).OrderBy(t => t.RowIndex))
-            {
-                if (layoutTypes.TryGetValue(row.LayoutTypeId, out var lt))
-                    row.LayoutType = lt;
-                row.WidgetPlacements = _context.GetPlacementsByLayoutRow(row.LayoutRowId);
-            }
-        }
+        // Assign the LayoutTypes to each row; load the placements for all rows in one query (DATA-003).
+        var rows = GetLayoutRows(dashboard);
+        AttachRowData(rows, layoutTypes, _context.GetPlacementsByLayoutRows(rows.Select(r => r.LayoutRowId).ToList()));
 
         dashboard.Settings = config;
 
@@ -493,15 +479,9 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
         if (dashboard is null)
             return null;
 
-        foreach (var tab in dashboard.Tabs)
-        {
-            foreach (var row in tab.GetLayouts().SelectMany(layout => layout.LayoutRows))
-            {
-                if (layoutTypes.TryGetValue(row.LayoutTypeId, out var lt))
-                    row.LayoutType = lt;
-                row.WidgetPlacements = await _context.GetPlacementsByLayoutRowAsync(row.LayoutRowId, token: token);
-            }
-        }
+        // Assign the LayoutTypes to each row; load the placements for all rows in one query (DATA-003).
+        var rows = GetLayoutRows(dashboard);
+        AttachRowData(rows, layoutTypes, await _context.GetPlacementsByLayoutRowsAsync(rows.Select(r => r.LayoutRowId).ToList(), token));
 
         dashboard.Settings = config;
 
@@ -567,16 +547,9 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
         if (dashboard is null)
             return null;
 
-        // Assign the LayoutTypes to each row; get the settings for the WidgetPlacements.
-        foreach (var tab in dashboard.Tabs)
-        {
-            foreach (var row in tab.GetLayouts().SelectMany(layout => layout.LayoutRows).OrderBy(t => t.RowIndex))
-            {
-                if (layoutTypes.TryGetValue(row.LayoutTypeId, out var lt))
-                    row.LayoutType = lt;
-                row.WidgetPlacements = await _context.GetPlacementsByLayoutRowAsync(row.LayoutRowId, token: token);
-            }
-        }
+        // Assign the LayoutTypes to each row; load the placements for all rows in one query (DATA-003).
+        var rows = GetLayoutRows(dashboard);
+        AttachRowData(rows, layoutTypes, await _context.GetPlacementsByLayoutRowsAsync(rows.Select(r => r.LayoutRowId).ToList(), token));
 
         dashboard.Settings = config;
 
@@ -906,6 +879,24 @@ public partial class DashboardService<T> : IDashboardService<T> where T: struct
     {
         _context.WidgetPlacements.Add(placement);
         return await _context.SaveChangesAsync(token);
+    }
+
+    private static List<LayoutRow> GetLayoutRows(Dashboard<T> dashboard) =>
+        dashboard.Tabs
+            .SelectMany(tab => tab.GetLayouts())
+            .SelectMany(layout => layout.LayoutRows)
+            .ToList();
+
+    private static void AttachRowData(List<LayoutRow> rows, Dictionary<int, LayoutType> layoutTypes,
+        List<WidgetPlacement> placements)
+    {
+        var placementsByRow = placements.ToLookup(p => p.LayoutRowId);
+        foreach (var row in rows)
+        {
+            if (layoutTypes.TryGetValue(row.LayoutTypeId, out var lt))
+                row.LayoutType = lt;
+            row.WidgetPlacements = placementsByRow[row.LayoutRowId].ToList();
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "An error occurred saving layout changes.")]
