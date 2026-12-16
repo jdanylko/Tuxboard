@@ -1,3 +1,19 @@
+Unreleased
+==========
+
+Schema change (needs a migration in your app):
+
+- WidgetSetting has a new unique index, UX_WidgetSetting_WidgetPlacementId_WidgetDefaultId, so a
+  placement holds one setting per widget default. Two dashboard loads at the same moment could
+  previously both insert the same missing setting; the load that loses now re-reads the stored
+  settings instead.
+- Before upgrading: run docs/upgrade/dedupe-widget-settings.sql from the Tuxboard repository against
+  your database (it removes existing duplicates, keeping a customised value where there is one), then
+  add and apply a migration in your app, for example:
+    dotnet ef migrations add TuxboardUniqueWidgetSetting --context TuxDbContext<...>
+    dotnet ef database update
+  The migration fails if duplicates remain.
+
 v.10.0.14.1
 ============
 

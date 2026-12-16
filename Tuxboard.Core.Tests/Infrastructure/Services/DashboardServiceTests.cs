@@ -60,6 +60,7 @@ public class DashboardServiceTests : IDisposable
     {
         var widgetId      = Guid.NewGuid();
         var widgetDefaultId = Guid.NewGuid();
+        var widgetDefaultId2 = Guid.NewGuid();
         var layoutTypeId  = 99;
         var layoutRowId   = Guid.NewGuid();
         var placementId   = Guid.NewGuid();
@@ -92,6 +93,16 @@ public class DashboardServiceTests : IDisposable
             DefaultValue    = "Default"
         });
 
+        // A second default: a placement holds one setting per default (unique index).
+        context.WidgetDefaults.Add(new WidgetDefault
+        {
+            WidgetDefaultId = widgetDefaultId2,
+            WidgetId        = widgetId,
+            SettingName     = "subtitle",
+            SettingTitle    = "Subtitle",
+            DefaultValue    = "Default"
+        });
+
         context.LayoutRows.Add(new LayoutRow
         {
             LayoutRowId  = layoutRowId,
@@ -117,7 +128,7 @@ public class DashboardServiceTests : IDisposable
                 {
                     WidgetSettingId   = settingId2,
                     WidgetPlacementId = placementId,
-                    WidgetDefaultId   = widgetDefaultId,
+                    WidgetDefaultId   = widgetDefaultId2,
                     Value             = "Value 2"
                 }
             }
@@ -475,11 +486,14 @@ public class DashboardServiceTests : IDisposable
 
         context.LayoutTypes.Add(new LayoutType { LayoutTypeId = layoutTypeId, Title = "T4", Layout = "col-12" });
         context.Widgets.Add(new Widget { WidgetId = widgetId, Name = "t4", Title = "T4", Description = "d", ImageUrl = "", GroupName = "G" });
+        // Two defaults: a placement holds one setting per default (unique index).
+        var widgetDefaultId2 = Guid.NewGuid();
         context.WidgetDefaults.Add(new WidgetDefault { WidgetDefaultId = widgetDefaultId, WidgetId = widgetId, SettingName = "s", SettingTitle = "S", DefaultValue = "v" });
+        context.WidgetDefaults.Add(new WidgetDefault { WidgetDefaultId = widgetDefaultId2, WidgetId = widgetId, SettingName = "s2", SettingTitle = "S2", DefaultValue = "v" });
         context.LayoutRows.Add(new LayoutRow { LayoutRowId = layoutRowId, LayoutTypeId = layoutTypeId });
         context.WidgetPlacements.Add(new WidgetPlacement { WidgetPlacementId = placementId, LayoutRowId = layoutRowId, WidgetId = widgetId });
         context.WidgetSettings.Add(new WidgetSetting { WidgetSettingId = settingId1, WidgetPlacementId = placementId, WidgetDefaultId = widgetDefaultId, Value = "original1" });
-        context.WidgetSettings.Add(new WidgetSetting { WidgetSettingId = settingId2, WidgetPlacementId = placementId, WidgetDefaultId = widgetDefaultId, Value = "original2" });
+        context.WidgetSettings.Add(new WidgetSetting { WidgetSettingId = settingId2, WidgetPlacementId = placementId, WidgetDefaultId = widgetDefaultId2, Value = "original2" });
         context.SaveChanges();
 
         return (settingId1, settingId2);

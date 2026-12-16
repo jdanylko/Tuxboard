@@ -35,6 +35,11 @@ public class WidgetSettingConfiguration : IEntityTypeConfiguration<WidgetSetting
 
         builder.HasIndex(e => e.WidgetPlacementId, "IX_WidgetSetting_WidgetPlacementId");
 
+        // One setting per widget default on a placement: stops two concurrent dashboard loads
+        // from both inserting the same missing setting.
+        builder.HasIndex(e => new { e.WidgetPlacementId, e.WidgetDefaultId }, "UX_WidgetSetting_WidgetPlacementId_WidgetDefaultId")
+            .IsUnique();
+
         builder.Property(e => e.WidgetSettingId)
             .HasMaxLength(36)
             .IsUnicode(false);

@@ -207,16 +207,7 @@ public static class TuxDbContextExtensions
             .AsNoTracking().Where(r => r.LayoutRow.Layout != null && r.LayoutRow.Layout.TabId == tabId)
             .ToList();
 
-        foreach (var placement in placements)
-        {
-            placement.UpdateWidgetSettings();
-            foreach (var setting in placement.WidgetSettings.Where(e => e.WidgetSettingId == Guid.Empty))
-                context.WidgetSettings.Add(setting);
-        }
-
-        context.SaveChanges();
-
-        return placements;
+        return context.UpdateMissingSettings(placements);
     }
 
     /// <summary>
@@ -234,18 +225,85 @@ public static class TuxDbContextExtensions
             .FirstOrDefault(r => r.WidgetPlacementId == widgetPlacementId);
     }
 
+    /// <summary>
+    /// How many times a load tries to save the settings its placements are missing before giving up.
+    /// </summary>
+    private const int MissingSettingsSaveAttempts = 3;
+
+    /// <summary>
+    /// Creates and saves the settings the placements are missing. Two requests loading the same dashboard
+    /// can both try to insert the same setting; the unique index on (WidgetPlacementId, WidgetDefaultId)
+    /// rejects the second insert. The request that loses drops its own settings, re-reads the stored ones
+    /// and tries again, so both requests end up with the same single row per default.
+    /// </summary>
     private static List<WidgetPlacement> UpdateMissingSettings(this ITuxDbContext context, List<WidgetPlacement> placements)
     {
+        for (var attempt = 1; ; attempt++)
+        {
+            var added = AddMissingSettings(context, placements);
+            if (added.Count == 0) return placements;
+
+            try
+            {
+                context.SaveChanges();
+                return placements;
+            }
+            catch (DbUpdateException) when (attempt < MissingSettingsSaveAttempts)
+            {
+                DiscardAddedSettings(context, added);
+                var placementIds = added.Select(a => a.WidgetPlacementId).Distinct().ToList();
+                var stored = context.WidgetSettings
+                    .AsNoTracking()
+                    .Where(s => placementIds.Contains(s.WidgetPlacementId))
+                    .ToList();
+                ReplaceSettings(placements, placementIds, stored);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills each placement's missing settings in memory and stages them for insert. Returns the staged settings.
+    /// </summary>
+    private static List<WidgetSetting> AddMissingSettings(ITuxDbContext context, List<WidgetPlacement> placements)
+    {
+        var added = new List<WidgetSetting>();
         foreach (var placement in placements)
         {
             placement.UpdateWidgetSettings();
             foreach (var setting in placement.WidgetSettings.Where(e => e.WidgetSettingId == Guid.Empty))
+            {
                 context.WidgetSettings.Add(setting);
+                added.Add(setting);
+            }
         }
+        return added;
+    }
 
-        context.SaveChanges();
+    /// <summary>Stops tracking the settings a failed save tried to insert.</summary>
+    private static void DiscardAddedSettings(ITuxDbContext context, List<WidgetSetting> added)
+    {
+        var addedSet = new HashSet<WidgetSetting>(added, ReferenceEqualityComparer.Instance);
+        foreach (var entry in context.ChangeTracker.Entries<WidgetSetting>()
+                     .Where(e => e.State == EntityState.Added && addedSet.Contains(e.Entity))
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
 
-        return placements;
+    /// <summary>
+    /// Replaces the settings of the placements that had settings staged with the rows now stored.
+    /// </summary>
+    private static void ReplaceSettings(List<WidgetPlacement> placements, List<Guid> placementIds,
+        List<WidgetSetting> stored)
+    {
+        var storedByPlacement = stored.ToLookup(s => s.WidgetPlacementId);
+        foreach (var placement in placements.Where(p => placementIds.Contains(p.WidgetPlacementId)))
+        {
+            placement.WidgetSettings.Clear();
+            foreach (var setting in storedByPlacement[placement.WidgetPlacementId])
+                placement.WidgetSettings.Add(setting);
+        }
     }
 
     #endregion
@@ -469,19 +527,34 @@ public static class TuxDbContextExtensions
             .ThenInclude(w => w.WidgetDefaults)
             .FirstOrDefaultAsync(r => r.WidgetPlacementId == widgetPlacementId, cancellationToken: token);
 
+    /// <summary>
+    /// Asynchronous version of <see cref="UpdateMissingSettings"/>: saves the missing settings, and on a
+    /// duplicate-key conflict with a concurrent load re-reads the stored settings and tries again.
+    /// </summary>
     private static async Task<List<WidgetPlacement>> UpdateMissingSettingsAsync(this ITuxDbContext context,
         List<WidgetPlacement> placements, CancellationToken token = default)
     {
-        foreach (var placement in placements)
+        for (var attempt = 1; ; attempt++)
         {
-            placement.UpdateWidgetSettings();
-            foreach (var setting in placement.WidgetSettings.Where(e => e.WidgetSettingId == Guid.Empty))
-                await context.WidgetSettings.AddAsync(setting, token);
+            var added = AddMissingSettings(context, placements);
+            if (added.Count == 0) return placements;
+
+            try
+            {
+                await context.SaveChangesAsync(token);
+                return placements;
+            }
+            catch (DbUpdateException) when (attempt < MissingSettingsSaveAttempts)
+            {
+                DiscardAddedSettings(context, added);
+                var placementIds = added.Select(a => a.WidgetPlacementId).Distinct().ToList();
+                var stored = await context.WidgetSettings
+                    .AsNoTracking()
+                    .Where(s => placementIds.Contains(s.WidgetPlacementId))
+                    .ToListAsync(token);
+                ReplaceSettings(placements, placementIds, stored);
+            }
         }
-
-        await context.SaveChangesAsync(token);
-
-        return placements;
     }
 
     #endregion
